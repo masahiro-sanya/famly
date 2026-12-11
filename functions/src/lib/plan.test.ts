@@ -4,6 +4,7 @@ import {
   INVITE_CODE_LENGTH,
   JOIN_ATTEMPT_WINDOW_MS,
   JOIN_MAX_ATTEMPTS,
+  canActOnHousehold,
   inviteCodeFromBytes,
   isJoinBlocked,
   nextJoinAttempt,
@@ -231,5 +232,27 @@ describe('招待コードの試行回数制限', () => {
   it('ウィンドウを過ぎたら数え直す', () => {
     expect(nextJoinAttempt({ attemptCount: 9, firstAttemptAtMs: T0 }, T0 + JOIN_ATTEMPT_WINDOW_MS))
       .toEqual({ attemptCount: 1, firstAttemptAtMs: T0 + JOIN_ATTEMPT_WINDOW_MS });
+  });
+});
+
+describe('canActOnHousehold（generateDailyTasksNow の所属確認）', () => {
+  it('個人世帯は本人なら通す', () => {
+    expect(canActOnHousehold({ uid: 'u1', hid: 'u1', members: null })).toBe(true);
+  });
+
+  it('共有世帯は members に載っていれば通す', () => {
+    expect(canActOnHousehold({ uid: 'u1', hid: 'h1', members: ['u2', 'u1'] })).toBe(true);
+  });
+
+  it('プロフィールが他世帯を指していても members に無ければ通さない', () => {
+    expect(canActOnHousehold({ uid: 'u1', hid: 'h1', members: ['u2'] })).toBe(false);
+  });
+
+  it('世帯ドキュメントが無ければ通さない', () => {
+    expect(canActOnHousehold({ uid: 'u1', hid: 'h1', members: null })).toBe(false);
+  });
+
+  it('他人の個人世帯は通さない', () => {
+    expect(canActOnHousehold({ uid: 'u1', hid: 'u2', members: null })).toBe(false);
   });
 });

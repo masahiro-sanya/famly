@@ -165,3 +165,20 @@ export function nextJoinAttempt(
   }
   return { attemptCount: state.attemptCount + 1, firstAttemptAtMs: state.firstAttemptAtMs };
 }
+
+/**
+ * 呼び出し元がその世帯に所属しているかを決める。
+ * users.householdId は本人が書き換えられる自己申告なので、共有世帯は
+ * households.members に載っていることまで確かめる。
+ * 個人世帯(hid == uid)は households ドキュメントを持たないので本人なら所属とみなす。
+ * members は世帯ドキュメントが無いとき null。
+ */
+export function canActOnHousehold(params: {
+  uid: string;
+  hid: string;
+  members: ReadonlyArray<string> | null;
+}): boolean {
+  const { uid, hid, members } = params;
+  if (hid === uid) return true;
+  return members !== null && members.includes(uid);
+}

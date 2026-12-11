@@ -11,6 +11,7 @@ import { todayKeyJST, todayWeekdayJST } from './lib/date';
 import {
   INVITE_CODE_LENGTH,
   JoinAttemptState,
+  canActOnHousehold,
   inviteCodeFromBytes,
   isJoinBlocked,
   nextJoinAttempt,
@@ -145,6 +146,13 @@ export const generateDailyTasks = onSchedule(
   }
 );
 
+// 世帯の members を読む。世帯ドキュメントが無ければ null。
+async function readHouseholdMembers(hid: string): Promise<string[] | null> {
+  const snap = await db.collection('households').doc(hid).get();
+  if (!snap.exists) return null;
+  return (snap.data() as { members?: string[] }).members ?? [];
+}
+
 // 手動生成（検証用）。旧 generateDailyTasksHttp は無認証の onRequest で、
 // householdId さえ分かれば誰でも他人の世帯にタスクを作れたため Callable に置き換えた。
 // 生成できるのは呼び出し元自身の世帯のみ。
@@ -158,6 +166,12 @@ export const generateDailyTasksNow = onCall({ region: 'asia-northeast1' }, async
     ? (userSnap.data() as { householdId?: string }).householdId
     : undefined;
   if (!householdId) throw new HttpsError('failed-precondition', 'household not found');
+
+  // プロフィールの householdId は自己申告なので、members 側でも所属を確かめる
+  const members = householdId === uid ? null : await readHouseholdMembers(householdId);
+  if (!canActOnHousehold({ uid, hid: householdId, members })) {
+    throw new HttpsError('permission-denied', 'not a member');
+  }
 
   await generateForHousehold(householdId);
   logger.info('generateDailyTasksNow', { uid, householdId });
