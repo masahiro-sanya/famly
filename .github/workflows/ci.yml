@@ -9,6 +9,8 @@ on:
 permissions:
   contents: read
 
+# setup-node はランナーにキャッシュ済みの古い 22.x を使うことがある。
+# セキュリティ修正版を確実に使うため、各ジョブで check-latest を付ける。
 jobs:
   app:
     name: app (typecheck / test)
@@ -18,6 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          check-latest: true
           cache: npm
       - run: npm ci
       - run: npm run typecheck
@@ -34,6 +37,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          check-latest: true
           cache: npm
           cache-dependency-path: functions/package-lock.json
       - run: npm ci
@@ -49,6 +53,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          check-latest: true
           cache: npm
       # Firestore エミュレーターは JVM 上で動くため Java が要る
       - uses: actions/setup-java@v4
